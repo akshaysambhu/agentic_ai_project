@@ -1,0 +1,258 @@
+{% extends 'support/dashboard_base.html' %}
+
+{% block title %}Conversation #{{ conversation.id }} — CoolBreeze Dashboard{% endblock %}
+
+{% block content %}
+<style>
+  /* Fix scroll position: only inner cards scroll (Lesson 80) */
+  .conversation-view-container {
+    height: calc(100vh - 120px);
+    min-height: 0;
+  }
+  .card-column {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .card-scroll-body {
+    flex: 1 1 0;
+    overflow-y: auto;
+    min-height: 0;
+  }
+</style>
+
+<!-- Header -->
+<div class="d-flex align-items-center gap-3 mb-3 flex-shrink-0">
+  <a href="{% url 'support:dashboard' %}" class="text-muted text-decoration-none" style="font-size:13px;">← Back</a>
+  <h5 class="fw-bold mb-0">Conversation #{{ conversation.id }}</h5>
+  <span class="text-muted" style="font-size:13px;">
+    {% if conversation.user.first_name %}
+      {{ conversation.user.first_name }} {{ conversation.user.last_name }}
+    {% else %}
+      {{ conversation.user.username }}
+    {% endif %}
+    · Order #{{ conversation.order.id }} · {{ conversation.order.product_name }}
+  </span>
+</div>
+
+<!-- Two Column Layout -->
+<div class="row g-3 conversation-view-container">
+
+  <!-- Left: Chat Transcript -->
+  <div class="col-md-6 h-100">
+    <div class="card card-column shadow-sm">
+      <div class="card-header fw-semibold flex-shrink-0 bg-white" style="font-size:13px;">
+        Chat Transcript
+      </div>
+      <div class="card-body card-scroll-body d-flex flex-column gap-3" id="chat-transcript">
+
+        {% for msg in messages %}
+          {% if msg.role == 'user' %}
+            <!-- Customer message -->
+            <div>
+              <div style="font-size:11px;color:#adb5bd;margin-bottom:3px;">
+                {% if conversation.user.first_name %}
+                  {{ conversation.user.first_name }}
+                {% else %}
+                  {{ conversation.user.username }}
+                {% endif %}
+              </div>
+              <div class="bg-light rounded p-2 px-3" style="font-size:13px;max-width:85%;">
+                {{ msg.content }}
+              </div>
+            </div>
+          {% else %}
+            <!-- Agent message -->
+            <div class="text-end">
+              <div style="font-size:11px;color:#adb5bd;margin-bottom:3px;">Maya (AI Agent)</div>
+              <div class="rounded p-2 px-3 d-inline-block text-start" 
+                   style="font-size:13px;max-width:85%;background:#ede9fe;color:#3C3489;">
+                {{ msg.content }}
+              </div>
+            </div>
+          {% endif %}
+        {% empty %}
+          <div class="text-center text-muted py-4" style="font-size:13px;">No messages in this conversation.</div>
+        {% endfor %}
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: Agent Activity -->
+  <div class="col-md-6 h-100">
+    <div class="card card-column shadow-sm">
+      <div class="card-header d-flex align-items-center gap-2 flex-shrink-0 bg-white" style="font-size:13px;">
+        <div style="width:8px;height:8px;border-radius:50%;background:#1D9E75;"></div>
+        <span class="fw-semibold">Agent Activity</span>
+      </div>
+      <div class="card-body card-scroll-body d-flex flex-column gap-3" id="agent-activity">
+
+        {% for log in agentlogs|default:logs %}
+          <!-- Log entry -->
+          <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+              {% if log.event_type == 'tool_call' %}
+                <span class="badge bg-primary" style="font-size:10px;">tool_call</span>
+              {% elif log.event_type == 'tool_result' %}
+                <span class="badge bg-secondary" style="font-size:10px;">tool_result</span>
+              {% elif log.event_type == 'manager' %}
+                <span class="badge bg-warning text-dark" style="font-size:10px;">manager</span>
+              {% elif log.event_type == 'risk' %}
+                <span class="badge bg-danger" style="font-size:10px;">risk</span>
+              {% elif log.event_type == 'final' %}
+                <span class="badge bg-success" style="font-size:10px;">final</span>
+              {% elif log.event_type == 'support' %}
+                <span class="badge bg-info text-dark" style="font-size:10px;">support</span>
+              {% else %}
+                <span class="badge bg-light text-dark" style="font-size:10px;">{{ log.event_type }}</span>
+              {% endif %}
+              <span class="text-muted" style="font-size:11px;">{{ log.created_at|date:"h:i A" }}</span>
+            </div>
+            <p class="mb-0 text-muted" style="font-size:12px;white-space:pre-wrap;">{{ log.message }}</p>
+          </div>
+        {% empty %}
+          <div class="text-center text-muted py-4" style="font-size:13px;">No agent activity logged for this conversation.</div>
+        {% endfor %}
+
+        <!-- Spinner (Lesson 93) -->
+        <div id="spinner" class="d-none align-items-center gap-2 text-muted py-2" style="font-size: 12px;">
+          <div class="spinner-border spinner-border-sm text-secondary" role="status"></div>
+          <span>Agent is thinking...</span>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  function showSpinner() {
+    const spinner = document.getElementById("spinner");
+    const agentActivity = document.getElementById("agent-activity");
+    if (spinner) {
+      spinner.classList.remove("d-none");
+      spinner.classList.add("d-flex");
+      if (agentActivity) {
+        agentActivity.appendChild(spinner);
+        agentActivity.scrollTop = agentActivity.scrollHeight;
+      }
+    }
+  }
+
+  function hideSpinner() {
+    const spinner = document.getElementById("spinner");
+    if (spinner) {
+      spinner.classList.remove("d-flex");
+      spinner.classList.add("d-none");
+    }
+  }
+
+  const customerName = "{{ conversation.user.first_name|default:conversation.user.username }}";
+
+  function appendMessage(role, text) {
+    const chatTranscript = document.getElementById("chat-transcript");
+    if (!chatTranscript) return;
+
+    // Remove empty state placeholder if present
+    const emptyMsg = chatTranscript.querySelector('.text-center');
+    if (emptyMsg) emptyMsg.remove();
+
+    const msgDiv = document.createElement("div");
+    if (role === "user") {
+      msgDiv.innerHTML = `
+        <div style="font-size:11px;color:#adb5bd;margin-bottom:3px;">${customerName}</div>
+        <div class="bg-light rounded p-2 px-3" style="font-size:13px;max-width:85%;">
+          ${text}
+        </div>
+      `;
+    } else {
+      msgDiv.className = "text-end";
+      msgDiv.innerHTML = `
+        <div style="font-size:11px;color:#adb5bd;margin-bottom:3px;">Maya (AI Agent)</div>
+        <div class="rounded p-2 px-3 d-inline-block text-start" 
+             style="font-size:13px;max-width:85%;background:#ede9fe;color:#3C3489;">
+          ${text}
+        </div>
+      `;
+    }
+
+    chatTranscript.appendChild(msgDiv);
+    chatTranscript.scrollTop = chatTranscript.scrollHeight;
+  }
+
+  function appendLog(type, message) {
+    const agentActivity = document.getElementById("agent-activity");
+    if (!agentActivity) return;
+
+    // Remove empty state placeholder if present
+    const emptyMsg = agentActivity.querySelector('.text-center');
+    if (emptyMsg) emptyMsg.remove();
+
+    let badgeClass = "bg-light text-dark";
+    if (type === "tool_call") badgeClass = "bg-primary";
+    else if (type === "tool_result") badgeClass = "bg-secondary";
+    else if (type === "manager") badgeClass = "bg-warning text-dark";
+    else if (type === "risk") badgeClass = "bg-danger";
+    else if (type === "final") badgeClass = "bg-success";
+    else if (type === "support") badgeClass = "bg-info text-dark";
+
+    const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+    const logDiv = document.createElement("div");
+    logDiv.innerHTML = `
+      <div class="d-flex align-items-center gap-2 mb-1">
+        <span class="badge ${badgeClass}" style="font-size:10px;">${type}</span>
+        <span class="text-muted" style="font-size:11px;">${now}</span>
+      </div>
+      <p class="mb-0 text-muted" style="font-size:12px;white-space:pre-wrap;">${message}</p>
+    `;
+
+    agentActivity.appendChild(logDiv);
+    agentActivity.scrollTop = agentActivity.scrollHeight;
+  }
+
+  const conversationId = {{ conversation.id }};
+  const source = new EventSource(`/support/dashboard/stream/${conversationId}/`);
+
+  source.onmessage = (e) => {
+    const event = JSON.parse(e.data);
+
+    if (event.type === "done") {
+      hideSpinner();
+      return;
+    }
+
+    // Lesson 95: If customer message arrived, add to left Chat Transcript
+    if (event.type === "user") {
+      appendMessage("user", event.message);
+      showSpinner();
+      return;
+    }
+
+    appendLog(event.type, event.message);
+
+    // If final message arrived, add Maya's bubble to Chat Transcript and hide spinner
+    if (event.type === "final") {
+      appendMessage("agent", event.message);
+      hideSpinner();
+    } else {
+      showSpinner();
+    }
+  };
+
+  document.addEventListener("DOMContentLoaded", function() {
+    const chatTranscript = document.getElementById("chat-transcript");
+    const agentActivity = document.getElementById("agent-activity");
+
+    if (chatTranscript) {
+      chatTranscript.scrollTop = chatTranscript.scrollHeight;
+    }
+    if (agentActivity) {
+      agentActivity.scrollTop = agentActivity.scrollHeight;
+    }
+  });
+</script>
+{% endblock %}

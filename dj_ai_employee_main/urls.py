@@ -17,4 +17,5 @@ urlpatterns = [
 
     # Orders Endpoint (app folder is 'order')
     path('orders/', include('order.urls', namespace='orders')),
+    path('support/', include('support.urls', namespace='support')),
 ]

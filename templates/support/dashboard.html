@@ -1,0 +1,60 @@
+{% extends 'support/dashboard_base.html' %}
+
+{% block title %}Conversations — CoolBreeze Dashboard{% endblock %}
+
+{% block content %}
+<h5 class="fw-bold mb-4">Conversations</h5>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead class="table-light">
+        <tr style="font-size:12px;">
+          <th class="px-4">Customer</th>
+          <th>Order</th>
+          <th>Product</th>
+          <th>Status</th>
+          <th>Date</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody style="font-size:13px;" class="align-middle">
+        {% for conv in conversations %}
+        <tr>
+          <td class="px-4">
+            {% if conv.user.first_name %}
+              {{ conv.user.first_name }} {{ conv.user.last_name }}
+            {% else %}
+              {{ conv.user.username }}
+            {% endif %}
+          </td>
+          <td>Order #{{ conv.order.id }}</td>
+          <td>{{ conv.order.product_name }}</td>
+          <td>
+            {% if conv.order.status == 'delivered' %}
+              <span class="badge bg-success">Delivered</span>
+            {% elif conv.order.status == 'dispatched' %}
+              <span class="badge bg-warning text-dark">Dispatched</span>
+            {% elif conv.order.status == 'shipped' %}
+              <span class="badge bg-info text-dark">Shipped</span>
+            {% elif conv.order.status == 'pending' %}
+              <span class="badge bg-secondary">Pending</span>
+            {% elif conv.order.status == 'cancelled' %}
+              <span class="badge bg-danger">Cancelled</span>
+            {% else %}
+              <span class="badge bg-light text-dark">{{ conv.order.status|title }}</span>
+            {% endif %}
+          </td>
+          <td class="text-muted">{{ conv.created_at|date:"d M Y" }}</td>
+          <td><a href="{% url 'support:conversation_detail' conv.id %}" class="btn btn-sm btn-outline-secondary">View</a></td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="6" class="text-center text-muted py-4">No conversations found.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

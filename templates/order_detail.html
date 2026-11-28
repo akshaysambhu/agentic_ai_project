@@ -337,8 +337,8 @@
         <a href="#" class="btn-help" id="btn-get-help">Get Help</a>
       </div>
 
-      <!-- Chat box - hidden by default -->
-      <div id="chat-box" class="card" style="display: none;">
+      <!-- Chat box - hidden by default unless previous messages exist -->
+      <div id="chat-box" class="card" style="{% if not chat_messages %}display: none;{% else %}display: flex;{% endif %}">
         <!-- Header -->
         <div class="card-header d-flex align-items-center">
           <span class="fw-semibold" style="font-size: 13px;">Support Agent</span>
@@ -349,6 +349,17 @@
           <div class="agent-message p-2 px-3" style="font-size: 13px; max-width: 80%;">
             Hi {{ request.user.first_name|default:"User" }}, I'm Maya, How can I help you with your order today?
           </div>
+          {% for msg in chat_messages %}
+            {% if msg.role == "user" %}
+              <div class="customer-message p-2 px-3">
+                {{ msg.content }}
+              </div>
+            {% else %}
+              <div class="agent-message p-2 px-3" style="font-size: 13px; max-width: 80%;">
+                {{ msg.content }}
+              </div>
+            {% endif %}
+          {% endfor %}
         </div>
 
         <!-- Chat footer -->
@@ -362,11 +373,17 @@
 </div>
 
 <script>
-  // Toggle Chat Box visibility
+  // Toggle Chat Box visibility & auto-scroll
   document.addEventListener('DOMContentLoaded', function() {
     const getHelpBtn = document.getElementById('btn-get-help') || document.querySelector('.btn-help');
     const chatBox = document.getElementById('chat-box');
     const chatInput = document.getElementById('chat-input');
+    const messages = document.getElementById('chat-messages');
+
+    // Auto-scroll past messages to bottom
+    if (messages) {
+      messages.scrollTop = messages.scrollHeight;
+    }
 
     if (getHelpBtn && chatBox) {
       getHelpBtn.addEventListener('click', function(e) {
@@ -375,6 +392,7 @@
           chatBox.style.display = 'flex';
           chatInput?.focus();
           chatBox.scrollIntoView({ behavior: 'smooth' });
+          if (messages) messages.scrollTop = messages.scrollHeight;
         } else {
           chatBox.style.display = 'none';
         }
@@ -402,16 +420,72 @@
     messages.scrollTop = messages.scrollHeight;
   }
 
-  function sendMessage() {
+  function showTyping() {
+    const messages = document.getElementById("chat-messages");
+    if (document.getElementById("typing-indicator")) return;
+    messages.insertAdjacentHTML(
+      "beforeend",
+      `<div id="typing-indicator" class="agent-message p-2 px-3 text-muted" style="font-size: 13px; max-width: 80%; font-style: italic;">
+        Maya is typing...
+      </div>`
+    );
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  function removeTyping() {
+    const typing = document.getElementById("typing-indicator");
+    if (typing) typing.remove();
+  }
+
+  const hideTyping = removeTyping;
+
+  async function sendMessage() {
     const input = document.getElementById("chat-input");
+    const btnSend = document.getElementById("btn-send");
     const message = input.value.trim();
 
     // don't send empty message
     if (!message) return;
 
-    appendMessage(message, "customer");
+    // Lesson 51: Disable controls during API call to prevent duplicate submissions
+    input.disabled = true;
+    if (btnSend) btnSend.disabled = true;
 
+    appendMessage(message, "customer");
     input.value = "";
+
+    // Show typing indicator while waiting for AI response
+    showTyping();
+
+    // send message to django view
+    try {
+      const response = await fetch("/support/chat/{{order.id}}/", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": "{{ csrf_token }}"
+        },
+        body: JSON.stringify({message: message})
+      });
+
+      const data = await response.json();
+      removeTyping();
+
+      if (data.reply) {
+        appendMessage(data.reply, "agent");
+      } else if (data.error) {
+        appendMessage("Error: " + data.error, "agent");
+      }
+    } catch(error) {
+      removeTyping();
+      appendMessage("Sorry, I could not connect to the server. Please try again.", "agent");
+      console.error("Error sending message:", error);
+    } finally {
+      // Re-enable input and button
+      input.disabled = false;
+      if (btnSend) btnSend.disabled = false;
+      input.focus();
+    }
   }
 </script>
 
