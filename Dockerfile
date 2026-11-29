@@ -14,4 +14,4 @@ RUN python manage.py collectstatic --noinput
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "gunicorn dj_ai_employee_main.wsgi:application --bind 0.0.0.0:${PORT:-8000}"]
+CMD ["sh", "-c", "gunicorn --worker-class gthread --threads 10 --timeout 0 dj_ai_employee_main.wsgi:application --bind 0.0.0.0:${PORT:-8000}"]
