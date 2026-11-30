@@ -67,6 +67,15 @@ def load_documents():
     print(f"Loaded {len(documents)} chunks into ChromaDB")
 
 
+# Auto-index documents if collection is empty (e.g. fresh container on Railway)
+try:
+    if collection.count() == 0:
+        print("[RAG] Initializing vector store from support/documents/...")
+        load_documents()
+except Exception as e:
+    print(f"[RAG] Auto-indexing documents notice: {e}")
+
+
 def search_knowledge_base(query):
     results = collection.query(query_texts=[query], n_results=3)
 

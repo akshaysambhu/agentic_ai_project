@@ -6,6 +6,7 @@ from django.contrib.auth.decorators import login_required
 from order.models import Order
 from .models import Conversation, Message
 from .agent import run_support_agent
+from .langchain_agents import run_support_agent_langchain
 from .event_queue import subscribe, unsubscribe, publish
 
 
@@ -43,8 +44,12 @@ def chat(request, order_id):
                 "message": user_message,
             })
 
-            # Run the AI Agent (Gemini) with tool calling
-            ai_reply = run_support_agent(user_message, conversation=conversation)
+            # Run the AI Agent (LangChain Multi-Agent system with fallback to Gemini native)
+            try:
+                ai_reply = run_support_agent_langchain(user_message, conversation_id=conversation.id)
+            except Exception as e:
+                print("Fallback to native runner:", e)
+                ai_reply = run_support_agent(user_message, conversation=conversation)
 
             # Save agent's reply
             Message.objects.create(
