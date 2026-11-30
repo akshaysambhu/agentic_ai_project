@@ -4,7 +4,7 @@ from google.genai import types
 from decouple import config
 
 from .models import AgentLog, Conversation, Message
-from .tools import get_order_details, get_refund_history, check_delivery_status, get_customer_risk_profile
+from .tools import get_order_details, get_refund_history, check_delivery_status, get_customer_risk_profile, search_knowledge_base
 from .event_queue import publish
 
 logger = logging.getLogger(__name__)
@@ -20,6 +20,7 @@ Your responsibilities:
 - Always use your tools to gather facts before responding
 - Check order details when customer mentions their order
 - Check refund history before making any refund decisions
+- Use search_knowledge_base to check company policies (warranty, refund, FAQ) before answering policy or product questions
 - Be empathetic but honest
 
 Your personality:
@@ -96,6 +97,20 @@ SUPPORT_TOOLS = [
                 }
             },
             "required": ["case_summary"]
+        }
+    },
+    {
+        "name": "search_knowledge_base",
+        "description": "Search CoolBreeze AC company documents including refund policy, warranty policy, and product FAQ to answer customer questions.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": "The search query to find relevant information from company documents. Be specific."
+                }
+            },
+            "required": ["query"]
         }
     },
 ]
@@ -371,6 +386,10 @@ def execute_tool(tool_name, tool_input, conversation=None):
 
     elif tool_name == "get_customer_risk_profile":
         result = get_customer_risk_profile(tool_input["user_id"])
+
+    elif tool_name == "search_knowledge_base":
+        query = tool_input.get("query") or str(tool_input)
+        result = search_knowledge_base(query)
 
     elif tool_name in ["escalate_to_manager", "run_manager_agent"]:
         case_summary = tool_input.get("case_summary") or tool_input.get("summary") or str(tool_input)

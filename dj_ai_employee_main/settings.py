@@ -157,3 +157,7 @@ MAILERS = {
 LOGIN_REDIRECT_URL ="/orders/"
 LOGOUT_REDIRECT_URL ="/login/"
 LOGIN_URL="/login/"
+
+# AI Model Configuration
+GEMINI_API_KEY = config("GEMINI_API_KEY", default="")
+GEMINI_MODEL = config("GEMINI_MODEL", default="gemini-3.5-flash-lite")
