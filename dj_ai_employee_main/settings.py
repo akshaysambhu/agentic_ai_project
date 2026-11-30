@@ -93,14 +93,42 @@ WSGI_APPLICATION = 'dj_ai_employee_main.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
+import urllib.parse
+
+db_url = (
+    config("MYSQL_URL", default="")
+    or config("DATABASE_URL", default="")
+    or config("MYSQL_PRIVATE_URL", default="")
+    or config("MYSQL_PUBLIC_URL", default="")
+)
+
+if db_url:
+    parsed = urllib.parse.urlparse(db_url)
+    db_name = parsed.path.lstrip('/')
+    db_user = parsed.username or "root"
+    db_password = parsed.password or ""
+    db_host = parsed.hostname or "127.0.0.1"
+    db_port = str(parsed.port or 3306)
+else:
+    db_name = config("DB_NAME", default=config("MYSQLDATABASE", default="railway"))
+    db_user = config("DB_USER", default=config("MYSQLUSER", default="root"))
+    db_password = config("DB_PASSWORD", default=config("MYSQLPASSWORD", default=""))
+    db_host = config("DB_HOST", default=config("MYSQLHOST", default="127.0.0.1"))
+    db_port = config("DB_PORT", default=config("MYSQLPORT", default="3306"))
+
+# Automatic fix if a port number was accidentally passed as the Host (e.g. DB_HOST=3306)
+if str(db_host).isdigit():
+    db_port = str(db_host)
+    db_host = config("MYSQLHOST", default="mysql.railway.internal")
+
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.mysql',
-        'NAME': config("DB_NAME", default=config("MYSQLDATABASE", default="railway")),
-        'USER': config("DB_USER", default=config("MYSQLUSER", default="root")),
-        'PASSWORD': config("DB_PASSWORD", default=config("MYSQLPASSWORD", default="")),
-        'HOST': config("DB_HOST", default=config("MYSQLHOST", default="127.0.0.1")),
-        'PORT': config("DB_PORT", default=config("MYSQLPORT", default="3306")),
+        'NAME': db_name,
+        'USER': db_user,
+        'PASSWORD': db_password,
+        'HOST': db_host,
+        'PORT': db_port,
     }
 }
 

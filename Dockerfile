@@ -14,4 +14,4 @@ RUN python manage.py collectstatic --noinput
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "python manage.py migrate --noinput && gunicorn --bind 0.0.0.0:${PORT:-8000} --worker-class gthread --threads 10 --timeout 0 dj_ai_employee_main.wsgi:application"]
+CMD ["sh", "-c", "python manage.py migrate --noinput || true; gunicorn --bind 0.0.0.0:${PORT:-8000} --worker-class gthread --threads 10 --timeout 0 dj_ai_employee_main.wsgi:application"]
