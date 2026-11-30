@@ -58,6 +58,11 @@ def chat(request, order_id):
                 content=ai_reply,
             )
 
+            # Signal dashboard stream that agent turn is finished (Lesson 93: hides spinner)
+            publish(conversation.id, {
+                "type": "done",
+            })
+
             return JsonResponse({
                 "status": "success",
                 "reply": ai_reply,

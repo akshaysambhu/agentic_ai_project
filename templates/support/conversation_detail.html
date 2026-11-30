@@ -235,7 +235,7 @@
     appendLog(event.type, event.message);
 
     // If final message arrived, add Maya's bubble to Chat Transcript and hide spinner
-    if (event.type === "final") {
+    if (event.type === "final" || event.type === "message") {
       appendMessage("agent", event.message);
       hideSpinner();
     } else {

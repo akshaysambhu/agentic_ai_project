@@ -363,7 +363,7 @@ def run_support_agent_langchain(user_message: str, conversation_id=None, order_i
             message=reply_text,
         )
         publish(conv.id, {
-            "type": "message",
+            "type": "final",
             "message": reply_text,
         })
 
